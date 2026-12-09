@@ -34,4 +34,10 @@ interface MinecraftPacketHandler {
     fun flush(player: Player) {
         flush(listOf(player))
     }
+
+    /**
+     * 玩家离线时丢弃并释放其未发送的数据包缓冲区，防止离线 Player 强引用泄漏
+     */
+    fun release(player: Player) {
+    }
 }

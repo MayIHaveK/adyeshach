@@ -9,10 +9,12 @@ import ink.ptms.adyeshach.impl.DefaultAdyeshachBooster
 import ink.ptms.adyeshach.impl.entity.DefaultEntityInstance
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
+import org.bukkit.event.world.WorldUnloadEvent
 import taboolib.common.LifeCycle
 import taboolib.common.function.throttle
 import taboolib.common.io.newFile
 import taboolib.common.platform.Awake
+import taboolib.common.platform.event.SubscribeEvent
 import taboolib.common.platform.function.getDataFolder
 import taboolib.common.platform.function.submit
 import taboolib.common.platform.function.submitAsync
@@ -145,6 +147,16 @@ object DefaultManagerHandler {
         submitAsync(period = 1200, delay = 1200) {
             // 公共管理器
             DefaultAdyeshachBooster.api.localPublicEntityManager.onSave()
+        }
+    }
+
+    @SubscribeEvent
+    private fun onWorldUnload(e: WorldUnloadEvent) {
+        val world = e.world
+        DefaultAdyeshachBooster.api.localPublicEntityManagerTemporary.unloadWorld(world)
+        DefaultAdyeshachBooster.api.localPublicEntityManager.unloadWorld(world)
+        DefaultAdyeshachAPI.playerEntityTemporaryManagerMap.values().forEach { manager ->
+            manager.unloadWorld(world)
         }
     }
 

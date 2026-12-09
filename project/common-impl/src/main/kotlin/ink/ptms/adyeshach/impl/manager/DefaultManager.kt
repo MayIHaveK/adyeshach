@@ -2,6 +2,7 @@ package ink.ptms.adyeshach.impl.manager
 
 import ink.ptms.adyeshach.core.entity.EntityInstance
 import ink.ptms.adyeshach.impl.DefaultAdyeshachAPI
+import org.bukkit.World
 import org.bukkit.entity.Player
 import taboolib.platform.util.onlinePlayers
 import java.util.concurrent.ConcurrentHashMap
@@ -68,6 +69,23 @@ open class DefaultManager : BaseManager() {
 
     override fun onDisable() {
         activeEntity.forEach { it.despawn() }
+    }
+
+    /**
+     * 世界卸载时清理驻留在该世界的实体引用（持久化管理器不删盘，仅从内存表摘除并销毁客户端视图）。
+     */
+    fun unloadWorld(world: World) {
+        val matched = activeEntity.filter { it.world === world }
+        if (matched.isEmpty()) return
+        matched.forEach { entity ->
+            if (isTemporary()) {
+                entity.remove()
+            } else {
+                entity.despawn(removeFromManager = false)
+                activeEntity.remove(entity)
+                activeEntityByUniqueId.remove(entity.uniqueId)
+            }
+        }
     }
 
     override fun checkVisible() {

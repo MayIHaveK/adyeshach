@@ -77,8 +77,11 @@ object TraitTitle : Trait() {
         // 玩家退出时必须清空位于 playerLookup 中的容器，并删除全息对象
         playerLookup.remove(e.player.name)?.forEach {
             it.value.remove()
-            // 同时回收 entityLookup 中对应的缓存
-            entityLookup[it.key]!!.remove(e.player.name)
+            // 同时回收 entityLookup 中对应的缓存，并在为空时摘除外层 key
+            entityLookup.computeIfPresent(it.key) { _, map ->
+                map.remove(e.player.name)
+                if (map.isEmpty()) null else map
+            }
         }
     }
 
@@ -159,11 +162,10 @@ object TraitTitle : Trait() {
      */
     fun remove(viewer: Player, entity: EntityInstance) {
         val playerHologramMap = playerLookup[viewer.name] ?: return
-        if (playerHologramMap.containsKey(entity.uniqueId)) {
-            // 移除 playerLookup 中的缓存并删除全息实例
-            playerHologramMap.remove(entity.uniqueId)!!.remove()
-            // 移除 entityLookup 中的缓存
-            entityLookup[entity.uniqueId]!!.remove(viewer.name)
+        playerHologramMap.remove(entity.uniqueId)?.remove()
+        entityLookup.computeIfPresent(entity.uniqueId) { _, map ->
+            map.remove(viewer.name)
+            if (map.isEmpty()) null else map
         }
     }
 

@@ -77,6 +77,9 @@ internal object DefaultPlayerEvents {
     fun onQuit(e: PlayerQuitEvent) {
         onlinePlayerSet -= e.player.name
         Adyeshach.api().releaseEntityManager(e.player)
+        // releaseEntityManager 会通过 removeViewer 向 buffer 补入销毁包，而 Bukkit 紧接着将玩家移出 onlinePlayers；
+        // 必须立刻丢弃其缓冲区，否则离线 CraftPlayer -> ServerLevel 会永久泄漏。
+        Adyeshach.api().getMinecraftAPI().getPacketHandler().release(e.player)
     }
 
     /**

@@ -5,11 +5,12 @@ import ink.ptms.adyeshach.core.Adyeshach
 import ink.ptms.adyeshach.core.MinecraftWorldAccess
 import ink.ptms.adyeshach.core.util.ifloor
 import ink.ptms.adyeshach.minecraft.ChunkPos
+import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.World
+import org.bukkit.event.world.ChunkUnloadEvent
 import org.bukkit.event.world.WorldUnloadEvent
 import taboolib.common.platform.event.SubscribeEvent
-import taboolib.common.platform.function.submitAsync
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlin.math.floor
@@ -29,6 +30,7 @@ class ChunkAccess(val world: World) {
         .build<Long, Boolean> { world.isChunkLoaded(ChunkPos.getX(it), ChunkPos.getZ(it)) }
 
     val blockAccessCache = Caffeine.newBuilder()
+        .maximumSize(1024)
         .expireAfterAccess(10, TimeUnit.MINUTES)
         .build<Long, MinecraftWorldAccess.BlockAccess>()
 
@@ -59,18 +61,36 @@ class ChunkAccess(val world: World) {
         private val chunkAccess: MutableMap<String, ChunkAccess> = ConcurrentHashMap()
 
         fun getChunkAccess(world: World): ChunkAccess {
-            return if (chunkAccess.containsKey(world.name)) {
-                chunkAccess[world.name]!!
-            } else {
-                val access = ChunkAccess(world)
-                chunkAccess[world.name] = access
-                access
+            val existing = chunkAccess[world.name]
+            if (existing != null && existing.world === world) {
+                return existing
+            }
+            // 避免异步线程持已卸载 World 反向写回缓存
+            if (Bukkit.getWorld(world.uid) !== world) {
+                return ChunkAccess(world)
+            }
+            val access = ChunkAccess(world)
+            chunkAccess[world.name] = access
+            return access
+        }
+
+        @SubscribeEvent
+        private fun onChunkUnload(e: ChunkUnloadEvent) {
+            val access = chunkAccess[e.world.name]
+            if (access != null && access.world === e.world) {
+                val key = ChunkPos.asLong(e.chunk.x, e.chunk.z)
+                access.blockAccessCache.invalidate(key)
+                access.loadingCache.invalidate(key)
             }
         }
 
         @SubscribeEvent
         private fun onUnload(e: WorldUnloadEvent) {
-            submitAsync { chunkAccess.remove(e.world.name) }
+            val removed = chunkAccess.remove(e.world.name)
+            if (removed != null) {
+                removed.blockAccessCache.invalidateAll()
+                removed.loadingCache.invalidateAll()
+            }
         }
     }
 }

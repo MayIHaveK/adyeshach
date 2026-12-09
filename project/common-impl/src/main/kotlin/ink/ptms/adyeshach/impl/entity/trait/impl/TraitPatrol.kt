@@ -124,6 +124,13 @@ object TraitPatrol : Trait() {
     }
 
     @SubscribeEvent
+    private fun onWorldUnload(e: org.bukkit.event.world.WorldUnloadEvent) {
+        val world = e.world
+        nodesCacheMap.entries.removeIf { entry -> entry.value.any { it.world === world } }
+        editCacheMap.entries.removeIf { it.value.world === world }
+    }
+
+    @SubscribeEvent
     private fun onSwap(e: PlayerDropItemEvent) {
         if (handle(e)) {
             e.isCancelled = true
